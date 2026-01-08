@@ -1,4 +1,5 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import type { NavigationProp } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
@@ -20,27 +21,39 @@ type ScreenProps = {
   [key: string]: {
     id?: number;
     showButtons?: boolean;
+    showRootButton?: boolean;
   };
 };
 function Screen({ navigation, route }: NativeStackScreenProps<ScreenProps>) {
   const id = route.params?.id ?? 0;
   const showButtons = !!route.params?.showButtons;
+  const showRootButton = !!route.params?.showRootButton;
+  const rootNavigation = navigation.getParent<
+    NavigationProp<RootStackParamList>
+  >('RootStack');
+  const sharedTag = `shared-${id}`;
   return (
     <View style={styles.container}>
       <Text>Current id: {id}</Text>
+      {showRootButton && (
+        <Button
+          title="Open Root Stack Screen (shared element)"
+          onPress={() => rootNavigation?.navigate('OuterShared', { id })}
+        />
+      )}
       {showButtons && id < 2 && (
         <Button
-          title={`Go next ${id + 1}`}
+          title={`Go to Stack Details ${id + 1}`}
           onPress={() => navigation.push('Details', { id: id + 1 })}
         />
       )}
       {showButtons && id > 0 && (
         <Button
           onPress={() => navigation.push('Details', { id: id - 1 })}
-          title={`Go next ${id - 1}`}
+          title={`Go to Stack Details ${id - 1}`}
         />
       )}
-      <Animated.View style={getStyle(id)} sharedTransitionTag="test" />
+      <Animated.View style={getStyle(id)} sharedTransitionTag={sharedTag} />
     </View>
   );
 }
@@ -62,22 +75,59 @@ const Tab = createBottomTabNavigator();
 const StackA = createStack();
 const StackB = createStack();
 
-function TabNavigatorExample() {
+type RootStackParamList = {
+  Tabs: undefined;
+  OuterShared: { id: number };
+};
+
+const RootStack = createNativeStackNavigator<RootStackParamList>();
+
+function TabScreens() {
   return (
     <Tab.Navigator screenOptions={{ headerShown: false }}>
       <Tab.Screen
         name="A"
-        initialParams={{ id: 0 }}
+        initialParams={{ id: 0, showRootButton: true }}
         component={Screen as React.ComponentType}
       />
       <Tab.Screen
         name="B"
-        initialParams={{ id: 1 }}
+        initialParams={{ id: 1, showRootButton: true }}
         component={Screen as React.ComponentType}
       />
       <Tab.Screen name="C" component={StackA} />
       <Tab.Screen name="D" component={StackB} />
     </Tab.Navigator>
+  );
+}
+
+function OuterSharedScreen({
+  route,
+}: NativeStackScreenProps<RootStackParamList, 'OuterShared'>) {
+  const { id } = route.params;
+  const sharedTag = `shared-${id}`;
+  return (
+    <View style={styles.container}>
+      <Text>Root stack screen id: {id}</Text>
+      <Animated.View style={getStyle(id)} sharedTransitionTag={sharedTag} />
+    </View>
+  );
+}
+
+function TabNavigatorExample() {
+  return (
+    <RootStack.Navigator id="RootStack">
+      <RootStack.Screen
+        name="Tabs"
+        component={TabScreens}
+        options={{ headerShown: false }}
+      />
+      <RootStack.Screen
+        name="OuterShared"
+        component={OuterSharedScreen}
+        options={{ title: 'Root Stack: Shared Element' }}
+      />
+    </RootStack.Navigator>
   );
 }
 
